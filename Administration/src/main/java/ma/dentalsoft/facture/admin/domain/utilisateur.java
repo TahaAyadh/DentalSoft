@@ -1,4 +1,4 @@
-package ma.dentalsoft.admin.domain;
+package ma.dentalsoft.facture.admin.domain;
 import java.time.LocalDateTime;
 public class utilisateur {
     private Long id;
