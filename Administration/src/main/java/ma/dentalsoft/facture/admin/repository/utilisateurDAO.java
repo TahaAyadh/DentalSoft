@@ -1,5 +1,5 @@
-package ma.dentalsoft.admin.repository;
-import ma.dentalsoft.admin.domain.utilisateur;
+package ma.dentalsoft.facture.admin.repository;
+import ma.dentalsoft.facture.admin.domain.utilisateur;
 import java.util.List;
 import java.util.Optional;
 public interface utilisateurDAO {
