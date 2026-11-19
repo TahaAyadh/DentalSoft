@@ -10,7 +10,8 @@
     <packaging>pom</packaging>
     <modules>
         <module>Administration</module>
-             <module>Clinique</module>
+        <module>Clinique</module>
+        <module>factures</module>
     </modules>
 
     <properties>

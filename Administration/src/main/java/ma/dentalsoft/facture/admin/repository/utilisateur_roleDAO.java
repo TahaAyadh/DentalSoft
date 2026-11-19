@@ -1,4 +1,4 @@
-package ma.dentalsoft.admin.repository;
+package ma.dentalsoft.facture.admin.repository;
 import java.util.List;
 public interface utilisateur_roleDAO {
     List<String> findrolesByutilisateurId(Long utilisateurId);
