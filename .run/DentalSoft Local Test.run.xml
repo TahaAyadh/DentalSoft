@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration name="DentalSoft Local Test" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="ma.dentalsoft.admin.AdministrationApp" />
+    <module name="Administration" />
+    <option name="PROGRAM_PARAMETERS" value="--local-test" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

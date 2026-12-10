@@ -188,14 +188,12 @@ public class utilisateurJdbc implements utilisateurDAO {
         String sql = """
                 UPDATE utilisateur
                 SET login = ?,
-                    password_hash = ?,
                     nom = ?,
                     prenom = ?,
                     email = ?,
                     telephone = ?,
                     adresse = ?,
-                    specialite = ?,
-                    actif = ?
+                    specialite = ?
                 WHERE id = ?
                 """;
 
@@ -203,21 +201,19 @@ public class utilisateurJdbc implements utilisateurDAO {
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, user.getLogin());
-            stmt.setString(2, user.getPasswordHash());
-            stmt.setString(3, user.getNom());
-            stmt.setString(4, user.getPrenom());
-            stmt.setString(5, user.getEmail());
-            stmt.setString(6, user.getTelephone());
-            stmt.setString(7, user.getAdresse());
-            stmt.setString(8, user.getSpecialite());
-            stmt.setBoolean(9, Boolean.TRUE.equals(user.getActif()));
-            stmt.setLong(10, user.getId());
+            stmt.setString(2, user.getNom());
+            stmt.setString(3, user.getPrenom());
+            stmt.setString(4, user.getEmail());
+            stmt.setString(5, user.getTelephone());
+            stmt.setString(6, user.getAdresse());
+            stmt.setString(7, user.getSpecialite());
+            stmt.setLong(8, user.getId());
 
             int rows = stmt.executeUpdate();
 
-            if (rows == 0) {
+            if (rows == 0 && findById(user.getId()).isEmpty()) {
                 throw new IllegalStateException(
-                        "Utilisateur introuvable ou aucune ligne modifiée"
+                        "Utilisateur introuvable"
                 );
             }
 
@@ -225,6 +221,21 @@ public class utilisateurJdbc implements utilisateurDAO {
             throw new IllegalStateException(
                     "Erreur JDBC : mise à jour utilisateur", e
             );
+        }
+    }
+
+    @Override
+    public void updatePasswordHash(Long id, String passwordHash) {
+        String sql = "UPDATE utilisateur SET password_hash = ? WHERE id = ?";
+        try (Connection conn = ConnexionDB.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, passwordHash);
+            stmt.setLong(2, id);
+            if (stmt.executeUpdate() != 1) {
+                throw new IllegalStateException("Utilisateur introuvable");
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Erreur JDBC : mise à jour du mot de passe", e);
         }
     }
 

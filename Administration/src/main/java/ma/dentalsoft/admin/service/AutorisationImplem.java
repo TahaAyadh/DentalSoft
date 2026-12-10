@@ -2,6 +2,7 @@
 package ma.dentalsoft.admin.service;
 
 import ma.dentalsoft.admin.repository.utilisateur_roleDAO;
+import ma.dentalsoft.admin.repository.utilisateurDAO;
 
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ public class AutorisationImplem implements AutorisationService {
 
     private final SessionService sessionService;
     private final utilisateur_roleDAO utilisateurRoleDAO;
+    private final utilisateurDAO utilisateurDao;
 
     // Matrice des permissions (à valider avec les règles métier)
     private static final Map<String, Set<String>> PERMISSIONS = Map.of(
@@ -41,28 +43,20 @@ public class AutorisationImplem implements AutorisationService {
 
     public AutorisationImplem(
             SessionService sessionService,
-            utilisateur_roleDAO utilisateurRoleDAO
+            utilisateur_roleDAO utilisateurRoleDAO,
+            utilisateurDAO utilisateurDao
     ) {
         this.sessionService = Objects.requireNonNull(sessionService);
         this.utilisateurRoleDAO = Objects.requireNonNull(utilisateurRoleDAO);
+        this.utilisateurDao = Objects.requireNonNull(utilisateurDao);
     }
 
 
     @Override
     public boolean hasRole(String roleCode) {
 
-        if (!sessionService.isAuthenticated()
-                || roleCode == null
-                || roleCode.isBlank()) {
-            return false;
-        }
-
-        Long userId = sessionService.getCurrentUserId();
-
-        List<String> roles =
-                utilisateurRoleDAO.findRolesByUtilisateurId(userId);
-
-        return roles != null && roles.contains(roleCode);
+        return roleCode != null && !roleCode.isBlank()
+                && rolesActifs().contains(roleCode);
     }
 
     // =====================================
@@ -72,22 +66,11 @@ public class AutorisationImplem implements AutorisationService {
     @Override
     public boolean hasPermission(String permission) {
 
-        if (!sessionService.isAuthenticated()
-                || permission == null
-                || permission.isBlank()) {
+        if (permission == null || permission.isBlank()) {
             return false;
         }
 
-        Long userId = sessionService.getCurrentUserId();
-
-        List<String> roles =
-                utilisateurRoleDAO.findRolesByUtilisateurId(userId);
-
-        if (roles == null || roles.isEmpty()) {
-            return false;
-        }
-
-        for (String role : roles) {
+        for (String role : rolesActifs()) {
 
             Set<String> autorisations =
                     PERMISSIONS.getOrDefault(role, Set.of());
@@ -98,6 +81,17 @@ public class AutorisationImplem implements AutorisationService {
         }
 
         return false;
+    }
+
+    private List<String> rolesActifs() {
+        if (!sessionService.isAuthenticated()) {
+            return List.of();
+        }
+        Long userId = sessionService.getCurrentUserId();
+        return utilisateurDao.findById(userId)
+                .filter(user -> Boolean.TRUE.equals(user.getActif()))
+                .map(user -> utilisateurRoleDAO.findRolesByUtilisateurId(userId))
+                .orElseGet(List::of);
     }
 
 

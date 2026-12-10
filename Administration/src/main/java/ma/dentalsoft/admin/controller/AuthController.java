@@ -2,15 +2,18 @@
 package ma.dentalsoft.admin.controller;
 
 import ma.dentalsoft.admin.service.AuthService;
+import ma.dentalsoft.admin.service.AutorisationService;
 
 import java.util.Objects;
 
 public class AuthController {
 
     private final AuthService authService;
+    private final AutorisationService autorisationService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AutorisationService autorisationService) {
         this.authService = Objects.requireNonNull(authService);
+        this.autorisationService = Objects.requireNonNull(autorisationService);
     }
 
     public boolean connecter(String login, char[] password) {
@@ -21,9 +24,18 @@ public class AuthController {
 
         try {
             authService.login(login.trim(), new String(password));
-            return true;
         } catch (SecurityException | IllegalArgumentException e) {
             return false;
+        }
+
+        boolean autorise = false;
+        try {
+            autorise = autorisationService.hasPermission("UTILISATEUR_LIRE");
+            return autorise;
+        } finally {
+            if (!autorise) {
+                authService.logout();
+            }
         }
     }
 

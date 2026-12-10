@@ -1,6 +1,7 @@
 
 package ma.dentalsoft.admin.views;
 
+import ma.dentalsoft.admin.config.ConnexionDB;
 import ma.dentalsoft.admin.controller.AuthController;
 import ma.dentalsoft.admin.controller.UtilisateurController;
 
@@ -20,7 +21,8 @@ public class AdminDashboard extends JFrame {
         this.authController = Objects.requireNonNull(authController);
         this.utilisateurController = Objects.requireNonNull(utilisateurController);
 
-        setTitle("DentalSoft - Administration");
+        setTitle(ConnexionDB.isLocalTestEnabled()
+                ? "DentalSoft - Administration (test local)" : "DentalSoft - Administration");
         setSize(1100, 650);
         setMinimumSize(new Dimension(900, 500));
         setLocationRelativeTo(null);
@@ -42,10 +44,11 @@ public class AdminDashboard extends JFrame {
         header.add(logoutButton, BorderLayout.EAST);
 
         panel.add(header, BorderLayout.NORTH);
-        panel.add(
-                new UtilisateursPanel(this.utilisateurController),
-                BorderLayout.CENTER
-        );
+        UtilisateursPanel utilisateurs = new UtilisateursPanel(this.utilisateurController);
+        panel.add(utilisateurs, BorderLayout.CENTER);
+        utilisateurs.addPropertyChangeListener("busy",
+                event -> logoutButton.setEnabled(!Boolean.TRUE.equals(event.getNewValue())));
+        logoutButton.setEnabled(false);
 
         add(panel);
 

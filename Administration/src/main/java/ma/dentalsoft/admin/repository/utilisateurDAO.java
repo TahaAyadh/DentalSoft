@@ -8,5 +8,6 @@ public interface utilisateurDAO {
     List<utilisateur> findAll();
     utilisateur save(utilisateur user);
     void update(utilisateur user);
+    void updatePasswordHash(Long id, String passwordHash);
     void updateActif(Long id, boolean actif);
 }

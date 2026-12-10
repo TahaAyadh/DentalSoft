@@ -1,6 +1,8 @@
 
 package ma.dentalsoft.admin;
 
+import ma.dentalsoft.admin.config.TestAdmin;
+import ma.dentalsoft.admin.config.ConnexionDB;
 import ma.dentalsoft.admin.controller.AuthController;
 import ma.dentalsoft.admin.controller.UtilisateurController;
 import ma.dentalsoft.admin.repository.roleDAO;
@@ -26,6 +28,8 @@ import ma.dentalsoft.admin.views.Login;
 import javax.swing.SwingUtilities;
 import javax.swing.JOptionPane;
 import javax.swing.UIManager;
+import java.security.SecureRandom;
+import java.util.List;
 
 public class AdministrationApp {
 
@@ -49,8 +53,23 @@ public class AdministrationApp {
                 utilisateur_roleDAO utilisateurRoleDao =
                         new utilisateur_roleJdbc();
 
-                PasswordHasher passwordHasher =
-                        PBKDF2_Integration.fromEnvironment();
+                List<String> arguments = List.of(args);
+                boolean seedMySql = arguments.contains("--seed-test-admin");
+                boolean localTest = arguments.contains("--local-test")
+                        || (!seedMySql && !arguments.contains("--mysql")
+                            && !ConnexionDB.hasDatabaseConfiguration());
+                PasswordHasher passwordHasher = localTest
+                        ? new PBKDF2_Integration(new SecureRandom().generateSeed(32))
+                        : PBKDF2_Integration.fromEnvironment();
+                if (localTest) {
+                    ConnexionDB.enableLocalTest();
+                } else if (!ConnexionDB.hasDatabaseConfiguration()) {
+                    throw new IllegalStateException(
+                            "application.properties introuvable dans le classpath.");
+                }
+                if (localTest || seedMySql) {
+                    TestAdmin.seed(passwordHasher);
+                }
 
                 SessionService sessionService = new SessionImplem();
 
@@ -63,7 +82,8 @@ public class AdministrationApp {
                 AutorisationService autorisationService =
                         new AutorisationImplem(
                                 sessionService,
-                                utilisateurRoleDao
+                                utilisateurRoleDao,
+                                utilisateurDao
                         );
 
                 UtilisateurService utilisateurService =
@@ -82,10 +102,10 @@ public class AdministrationApp {
                 );
 
                 AuthController authController =
-                        new AuthController(authService);
+                        new AuthController(authService, autorisationService);
 
                 UtilisateurController utilisateurController =
-                        new UtilisateurController(utilisateurService);
+                        new UtilisateurController(utilisateurService, roleService);
 
                 Login login = new Login(
                         authController,

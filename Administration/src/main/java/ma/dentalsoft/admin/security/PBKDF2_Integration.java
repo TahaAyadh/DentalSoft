@@ -5,6 +5,10 @@ import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -42,11 +46,16 @@ public final class PBKDF2_Integration implements PasswordHasher {
         String value = System.getenv("DENTALSOFT_PEPPER");
 
         if (value == null || value.isBlank()) {
-            throw new IllegalStateException(
-                    "DENTALSOFT_PEPPER n'est pas configurée. " +
-                            "Ajoute cette variable dans la configuration " +
-                            "d'exécution IntelliJ."
-            );
+            try {
+                value = Files.readString(Path.of(".dentalsoft-pepper"));
+            } catch (NoSuchFileException e) {
+                throw new IllegalStateException(
+                        "Configure DENTALSOFT_PEPPER ou ajoute .dentalsoft-pepper " +
+                                "dans le répertoire de travail.", e);
+            } catch (IOException e) {
+                throw new IllegalStateException(
+                        "Impossible de lire .dentalsoft-pepper.", e);
+            }
         }
 
         try {
@@ -60,7 +69,7 @@ public final class PBKDF2_Integration implements PasswordHasher {
 
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(
-                    "DENTALSOFT_PEPPER doit être une valeur Base64 " +
+                    "Le pepper doit être une valeur Base64 " +
                             "valide représentant au moins 32 octets.",
                     e
             );

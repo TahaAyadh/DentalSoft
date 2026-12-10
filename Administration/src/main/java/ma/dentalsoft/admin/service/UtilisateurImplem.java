@@ -41,7 +41,8 @@ public class UtilisateurImplem implements UtilisateurService {
         verifierLogin(user.getLogin());
         verifierMotDePasse(password);
 
-        if (utilisateurDao.findByLogin(user.getLogin()).isPresent()) {
+        String login = user.getLogin().trim();
+        if (utilisateurDao.findByLogin(login).isPresent()) {
             throw new IllegalArgumentException(
                     "Login déjà utilisé"
             );
@@ -49,7 +50,7 @@ public class UtilisateurImplem implements UtilisateurService {
 
         utilisateur nouveau = new utilisateur();
 
-        nouveau.setLogin(user.getLogin().trim());
+        nouveau.setLogin(login);
         nouveau.setPasswordHash(passwordHasher.hash(password));
         nouveau.setNom(user.getNom());
         nouveau.setPrenom(user.getPrenom());
@@ -117,13 +118,8 @@ public class UtilisateurImplem implements UtilisateurService {
         verifierId(id);
         verifierMotDePasse(nouveauMotDePasse);
 
-        utilisateur user = rechercherUtilisateur(id);
-
-        user.setPasswordHash(
-                passwordHasher.hash(nouveauMotDePasse)
-        );
-
-        utilisateurDao.update(user);
+        rechercherUtilisateur(id);
+        utilisateurDao.updatePasswordHash(id, passwordHasher.hash(nouveauMotDePasse));
     }
 
     @Override
@@ -131,7 +127,9 @@ public class UtilisateurImplem implements UtilisateurService {
         autorisationService.requirePermission("UTILISATEUR_MODIFIER");
 
         verifierId(id);
-        rechercherUtilisateur(id);
+        if (Boolean.TRUE.equals(rechercherUtilisateur(id).getActif())) {
+            return;
+        }
 
         utilisateurDao.updateActif(id, true);
     }
@@ -142,6 +140,12 @@ public class UtilisateurImplem implements UtilisateurService {
 
         verifierId(id);
 
+        synchronized (utilisateurRoleDao) {
+            desactiverSiPossible(id);
+        }
+    }
+
+    private void desactiverSiPossible(Long id) {
         utilisateur user = rechercherUtilisateur(id);
 
         if (!Boolean.TRUE.equals(user.getActif())) {

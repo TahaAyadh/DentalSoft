@@ -57,15 +57,15 @@ public class RoleImplem implements RoleService {
         verifierRoleCode(roleCode);
 
         rechercherUtilisateur(utilisateurId);
-        verifierExistenceRole(roleCode);
+        String code = rechercherRole(roleCode).getCode();
 
-        if (utilisateurRoleDao.possedeRole(utilisateurId, roleCode)) {
+        if (utilisateurRoleDao.possedeRole(utilisateurId, code)) {
             throw new IllegalStateException(
                     "L'utilisateur possède déjà ce rôle"
             );
         }
 
-        utilisateurRoleDao.attribuerRole(utilisateurId, roleCode);
+        utilisateurRoleDao.attribuerRole(utilisateurId, code);
     }
 
     @Override
@@ -76,20 +76,19 @@ public class RoleImplem implements RoleService {
         verifierUtilisateurId(utilisateurId);
         verifierRoleCode(roleCode);
 
-        rechercherUtilisateur(utilisateurId);
-        verifierExistenceRole(roleCode);
+        String code = rechercherRole(roleCode).getCode();
 
-        if (!utilisateurRoleDao.possedeRole(utilisateurId, roleCode)) {
-            throw new IllegalStateException(
-                    "L'utilisateur ne possède pas ce rôle"
-            );
+        synchronized (utilisateurRoleDao) {
+            utilisateur cible = rechercherUtilisateur(utilisateurId);
+            if (!utilisateurRoleDao.possedeRole(utilisateurId, code)) {
+                throw new IllegalArgumentException("L'utilisateur ne possède pas ce rôle");
+            }
+
+            if ("ADMIN".equalsIgnoreCase(code)) {
+                verifierDernierAdministrateur(cible);
+            }
+            utilisateurRoleDao.retirerRole(utilisateurId, code);
         }
-
-        if ("ADMIN".equals(roleCode)) {
-            verifierDernierAdministrateur(utilisateurId);
-        }
-
-        utilisateurRoleDao.retirerRole(utilisateurId, roleCode);
     }
 
     private utilisateur rechercherUtilisateur(Long id) {
@@ -102,19 +101,12 @@ public class RoleImplem implements RoleService {
                 );
     }
 
-    private void verifierExistenceRole(String roleCode) {
-
-        if (roleDao.findByCode(roleCode).isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Rôle inexistant"
-            );
-        }
+    private role rechercherRole(String roleCode) {
+        return roleDao.findByCode(roleCode)
+                .orElseThrow(() -> new IllegalArgumentException("Rôle inexistant"));
     }
 
-    private void verifierDernierAdministrateur(Long utilisateurId) {
-
-        utilisateur cible = rechercherUtilisateur(utilisateurId);
-
+    private void verifierDernierAdministrateur(utilisateur cible) {
         if (!Boolean.TRUE.equals(cible.getActif())) {
             return;
         }

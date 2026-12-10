@@ -5,6 +5,7 @@ import ma.dentalsoft.admin.domain.utilisateur;
 import ma.dentalsoft.admin.dto.UtilisateurDTO;
 import ma.dentalsoft.admin.dto.UtilisateurMapper;
 import ma.dentalsoft.admin.service.UtilisateurService;
+import ma.dentalsoft.admin.service.RoleService;
 
 import java.util.List;
 import java.util.Objects;
@@ -13,9 +14,11 @@ import java.util.Optional;
 public class UtilisateurController {
 
     private final UtilisateurService utilisateurService;
+    private final RoleService roleService;
 
-    public UtilisateurController(UtilisateurService utilisateurService) {
+    public UtilisateurController(UtilisateurService utilisateurService, RoleService roleService) {
         this.utilisateurService = Objects.requireNonNull(utilisateurService);
+        this.roleService = Objects.requireNonNull(roleService);
     }
 
     public UtilisateurDTO creerUtilisateur(
@@ -68,5 +71,21 @@ public class UtilisateurController {
 
     public void desactiverUtilisateur(Long id) {
         utilisateurService.desactiverUtilisateur(id);
+    }
+
+    public List<String> listerCodesRoles() {
+        return roleService.listerRoles().stream().map(role -> role.getCode()).toList();
+    }
+
+    public List<String> trouverRolesUtilisateur(Long id) {
+        return roleService.trouverRolesUtilisateur(id);
+    }
+
+    public void attribuerRole(Long id, String code) {
+        roleService.attribuerRole(id, code);
+    }
+
+    public void retirerRole(Long id, String code) {
+        roleService.retirerRole(id, code);
     }
 }

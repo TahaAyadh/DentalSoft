@@ -1,6 +1,7 @@
 
 package ma.dentalsoft.admin.views;
 
+import ma.dentalsoft.admin.config.ConnexionDB;
 import ma.dentalsoft.admin.controller.AuthController;
 import ma.dentalsoft.admin.controller.UtilisateurController;
 
@@ -8,6 +9,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.concurrent.ExecutionException;
 
 public class Login extends JFrame {
 
@@ -26,7 +28,8 @@ public class Login extends JFrame {
         this.utilisateurController =
                 Objects.requireNonNull(utilisateurController);
 
-        setTitle("DentalSoft - Connexion");
+        setTitle(ConnexionDB.isLocalTestEnabled()
+                ? "DentalSoft - Connexion (test local)" : "DentalSoft - Connexion");
         setSize(440, 340);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -85,48 +88,59 @@ public class Login extends JFrame {
         add(mainPanel);
 
         loginButton.addActionListener(e -> connecter());
-        passwordField.addActionListener(e -> connecter());
         getRootPane().setDefaultButton(loginButton);
     }
 
     private void connecter() {
-
         String login = loginField.getText().trim();
         char[] password = passwordField.getPassword();
 
         loginButton.setEnabled(false);
+        passwordField.setText("");
+        loginField.setEnabled(false);
+        passwordField.setEnabled(false);
 
-        try {
-            boolean success = authController.connecter(login, password);
-
-            if (success) {
-                AdminDashboard dashboard = new AdminDashboard(
-                        authController,
-                        utilisateurController
-                );
-
-                dashboard.setVisible(true);
-                dispose();
-            } else {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Identifiants invalides",
-                        "Connexion refusée",
-                        JOptionPane.ERROR_MESSAGE
-                );
+        new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() {
+                try {
+                    return authController.connecter(login, password);
+                } finally {
+                    Arrays.fill(password, '\0');
+                }
             }
 
-        } catch (RuntimeException e) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Impossible de terminer la connexion.",
-                    "Erreur",
-                    JOptionPane.ERROR_MESSAGE
-            );
-        } finally {
-            Arrays.fill(password, '\0');
-            passwordField.setText("");
-            loginButton.setEnabled(true);
-        }
+            @Override
+            protected void done() {
+                try {
+                    if (get()) {
+                        new AdminDashboard(authController, utilisateurController).setVisible(true);
+                        dispose();
+                    } else {
+                        JOptionPane.showMessageDialog(Login.this,
+                                "Identifiants invalides ou accès à l’administration refusé.",
+                                "Connexion refusée", JOptionPane.ERROR_MESSAGE);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    afficherErreurConnexion(e);
+                } catch (ExecutionException e) {
+                    afficherErreurConnexion(e.getCause());
+                } catch (RuntimeException e) {
+                    afficherErreurConnexion(e);
+                } finally {
+                    loginField.setEnabled(true);
+                    passwordField.setEnabled(true);
+                    loginButton.setEnabled(true);
+                }
+            }
+        }.execute();
+    }
+
+    private void afficherErreurConnexion(Throwable e) {
+        authController.deconnecter();
+        e.printStackTrace();
+        JOptionPane.showMessageDialog(this, "Impossible de terminer la connexion.",
+                "Erreur", JOptionPane.ERROR_MESSAGE);
     }
 }

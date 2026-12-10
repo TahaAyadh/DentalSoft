@@ -7,7 +7,7 @@ public class SessionImplem implements SessionService {
     private Long currentUserId = null;
 
     @Override
-    public void openSession(utilisateur user) {
+    public synchronized void openSession(utilisateur user) {
 
         if (user == null || user.getId() == null) {
             throw new IllegalArgumentException(
@@ -31,17 +31,17 @@ public class SessionImplem implements SessionService {
     }
 
     @Override
-    public void closeSession() {
+    public synchronized void closeSession() {
         currentUserId = null;
     }
 
     @Override
-    public boolean isAuthenticated() {
+    public synchronized boolean isAuthenticated() {
         return currentUserId != null;
     }
 
     @Override
-    public Long getCurrentUserId() {
+    public synchronized Long getCurrentUserId() {
 
         if (!isAuthenticated()) {
             throw new SecurityException(

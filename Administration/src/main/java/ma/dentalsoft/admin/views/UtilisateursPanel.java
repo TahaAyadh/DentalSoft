@@ -10,7 +10,6 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.*;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -28,9 +27,10 @@ public class UtilisateursPanel extends JPanel {
     private final JButton addButton;
     private final JButton editButton;
     private final JButton toggleButton;
+    private final JButton rolesButton;
     private final JButton refreshButton;
 
-    private List<UtilisateurDTO> utilisateurs = new ArrayList<>();
+    private List<UtilisateurDTO> utilisateurs = List.of();
     private boolean busy = false;
 
     public UtilisateursPanel(UtilisateurController controller) {
@@ -46,6 +46,7 @@ public class UtilisateursPanel extends JPanel {
         addButton = new JButton("Ajouter");
         editButton = new JButton("Modifier");
         toggleButton = new JButton("Activer / Désactiver");
+        rolesButton = new JButton("Rôles");
         refreshButton = new JButton("Actualiser");
         statusLabel = new JLabel("Chargement...");
 
@@ -81,6 +82,7 @@ public class UtilisateursPanel extends JPanel {
         actions.add(addButton);
         actions.add(editButton);
         actions.add(toggleButton);
+        actions.add(rolesButton);
         actions.add(refreshButton);
 
         toolbar.add(actions, BorderLayout.EAST);
@@ -112,6 +114,7 @@ public class UtilisateursPanel extends JPanel {
         addButton.addActionListener(e -> ajouter());
         editButton.addActionListener(e -> modifier());
         toggleButton.addActionListener(e -> changerStatut());
+        rolesButton.addActionListener(e -> gererRoles());
         refreshButton.addActionListener(e -> chargerUtilisateurs());
 
         table.getSelectionModel().addListSelectionListener(
@@ -296,22 +299,61 @@ public class UtilisateursPanel extends JPanel {
         worker.execute();
     }
 
+    private void gererRoles() {
+        UtilisateurDTO selection = selectionnerUtilisateur();
+        if (selection == null) {
+            return;
+        }
+        Long id = selection.getId();
+        executer(() -> new RolesDisponibles(controller.listerCodesRoles(),
+                controller.trouverRolesUtilisateur(id)), resultat -> {
+            statusLabel.setText(utilisateurs.size() + " utilisateur(s)");
+            String code = RolesPanel.choisirRole(this, selection.getLogin(),
+                    resultat.disponibles(), resultat.attribues());
+            if (code == null) {
+                return;
+            }
+            boolean retirer = resultat.attribues().contains(code);
+            String action = retirer ? "Retirer" : "Attribuer";
+            if (JOptionPane.showConfirmDialog(this,
+                    action + " le rôle " + code + " pour " + selection.getLogin() + " ?",
+                    "Confirmer la modification", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+                return;
+            }
+            executer(() -> {
+                if (retirer) {
+                    controller.retirerRole(id, code);
+                } else {
+                    controller.attribuerRole(id, code);
+                }
+                return null;
+            }, ignore -> statusLabel.setText("Rôles mis à jour pour " + selection.getLogin()));
+        });
+    }
+
+    private record RolesDisponibles(List<String> disponibles, List<String> attribues) {
+    }
+
     private void afficherErreur(Throwable e) {
         statusLabel.setText("Opération échouée");
 
+        boolean erreurMetier = e instanceof SecurityException || e instanceof IllegalArgumentException;
+        if (!erreurMetier) {
+            e.printStackTrace();
+        }
         JOptionPane.showMessageDialog(
                 this,
-                e instanceof SecurityException
-                        ? "Accès refusé."
-                        : "Impossible d'effectuer l'opération.",
+                erreurMetier ? e.getMessage() : "Impossible d'effectuer l'opération.",
                 "Erreur",
                 JOptionPane.ERROR_MESSAGE
         );
     }
 
     private void setBusy(boolean value) {
+        boolean previous = busy;
         busy = value;
         actualiserBoutons();
+        firePropertyChange("busy", previous, value);
     }
 
     private void actualiserBoutons() {
@@ -320,6 +362,7 @@ public class UtilisateursPanel extends JPanel {
         addButton.setEnabled(!busy);
         editButton.setEnabled(!busy && selected);
         toggleButton.setEnabled(!busy && selected);
+        rolesButton.setEnabled(!busy && selected);
         refreshButton.setEnabled(!busy);
     }
 
@@ -333,8 +376,6 @@ public class UtilisateursPanel extends JPanel {
         private final JTextField prenom = new JTextField(20);
         private final JTextField email = new JTextField(20);
         private final JTextField telephone = new JTextField(20);
-        private final JTextField adresse = new JTextField(20);
-        private final JTextField specialite = new JTextField(20);
         private final JPasswordField password = new JPasswordField(20);
 
         FormulaireUtilisateur(UtilisateurDTO original, boolean creation) {
@@ -347,8 +388,6 @@ public class UtilisateursPanel extends JPanel {
                 prenom.setText(original.getPrenom());
                 email.setText(original.getEmail());
                 telephone.setText(original.getTelephone());
-                adresse.setText(original.getAdresse());
-                specialite.setText(original.getSpecialite());
             }
         }
 
@@ -369,12 +408,6 @@ public class UtilisateursPanel extends JPanel {
 
             panel.add(new JLabel("Téléphone"));
             panel.add(telephone);
-
-            panel.add(new JLabel("Adresse"));
-            panel.add(adresse);
-
-            panel.add(new JLabel("Spécialité"));
-            panel.add(specialite);
 
             if (creation) {
                 panel.add(new JLabel("Mot de passe"));
@@ -397,6 +430,8 @@ public class UtilisateursPanel extends JPanel {
 
             if (original != null) {
                 dto.setId(original.getId());
+                dto.setAdresse(original.getAdresse());
+                dto.setSpecialite(original.getSpecialite());
             }
 
             dto.setLogin(login.getText().trim());
@@ -404,14 +439,14 @@ public class UtilisateursPanel extends JPanel {
             dto.setPrenom(prenom.getText().trim());
             dto.setEmail(email.getText().trim());
             dto.setTelephone(telephone.getText().trim());
-            dto.setAdresse(adresse.getText().trim());
-            dto.setSpecialite(specialite.getText().trim());
 
             return dto;
         }
 
         char[] motDePasse() {
-            return password.getPassword();
+            char[] valeur = password.getPassword();
+            password.setText("");
+            return valeur;
         }
     }
 }
