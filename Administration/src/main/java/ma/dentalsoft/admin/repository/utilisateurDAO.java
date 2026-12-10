@@ -6,7 +6,7 @@ public interface utilisateurDAO {
     Optional<utilisateur> findById(Long id);
     Optional<utilisateur> findByLogin(String login);
     List<utilisateur> findAll();
-    utilisateur save(utilisateur utilisateur);
-    void update(utilisateur utilisateur);
+    utilisateur save(utilisateur user);
+    void update(utilisateur user);
     void updateActif(Long id, boolean actif);
 }
