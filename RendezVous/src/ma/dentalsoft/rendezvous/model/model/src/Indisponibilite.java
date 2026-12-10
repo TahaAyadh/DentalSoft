@@ -1,0 +1,60 @@
+import java.time.LocalDateTime;
+
+public class Indisponibilite {
+
+    private long id;
+    private long medecinId;
+    private LocalDateTime debut;
+    private LocalDateTime fin;
+    private String motif;
+
+    public Indisponibilite(long medecinId,
+                           LocalDateTime debut,
+                           LocalDateTime fin,
+                           String motif) {
+        this.medecinId = medecinId;
+        this.debut = debut;
+        this.fin = fin;
+        this.motif = motif;
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public void setId(long id) {
+        this.id = id;
+    }
+
+    public long getMedecinId() {
+        return medecinId;
+    }
+
+    public void setMedecinId(long medecinId) {
+        this.medecinId = medecinId;
+    }
+
+    public LocalDateTime getDebut() {
+        return debut;
+    }
+
+    public void setDebut(LocalDateTime debut) {
+        this.debut = debut;
+    }
+
+    public LocalDateTime getFin() {
+        return fin;
+    }
+
+    public void setFin(LocalDateTime fin) {
+        this.fin = fin;
+    }
+
+    public String getMotif() {
+        return motif;
+    }
+
+    public void setMotif(String motif) {
+        this.motif = motif;
+    }
+}
