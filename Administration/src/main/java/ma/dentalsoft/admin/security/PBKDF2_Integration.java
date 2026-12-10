@@ -1,16 +1,18 @@
+
 package ma.dentalsoft.admin.security;
+
 import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Base64;
 
-public class PBKDF2_Integration implements PasswordHasher{
+public final class PBKDF2_Integration implements PasswordHasher {
+
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final String FORMAT = "pbkdf2-sha256-hmac-sha256";
@@ -18,37 +20,60 @@ public class PBKDF2_Integration implements PasswordHasher{
     private static final int ITERATIONS = 600_000;
     private static final int SALT_BYTES = 16;
     private static final int KEY_BITS = 256;
+    private static final int MIN_PEPPER_BYTES = 32;
+    private static final int MAX_ITERATIONS = 2_000_000;
 
     private final SecureRandom random = new SecureRandom();
     private final byte[] pepper;
 
     public PBKDF2_Integration(byte[] pepper) {
-        if (pepper == null || pepper.length < 32) {
+
+        if (pepper == null || pepper.length < MIN_PEPPER_BYTES) {
             throw new IllegalArgumentException(
                     "Le pepper doit contenir au moins 32 octets."
             );
         }
+
         this.pepper = pepper.clone();
     }
 
     public static PBKDF2_Integration fromEnvironment() {
+
         String value = System.getenv("DENTALSOFT_PEPPER");
 
         if (value == null || value.isBlank()) {
             throw new IllegalStateException(
-                    "Variable DENTALSOFT_PEPPER manquante."
+                    "DENTALSOFT_PEPPER n'est pas configurée. " +
+                            "Ajoute cette variable dans la configuration " +
+                            "d'exécution IntelliJ."
             );
         }
 
-        return new PBKDF2_Integration(
-                Base64.getDecoder().decode(value)
-        );
+        try {
+            byte[] decoded = Base64.getDecoder().decode(value.trim());
+
+            try {
+                return new PBKDF2_Integration(decoded);
+            } finally {
+                Arrays.fill(decoded, (byte) 0);
+            }
+
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(
+                    "DENTALSOFT_PEPPER doit être une valeur Base64 " +
+                            "valide représentant au moins 32 octets.",
+                    e
+            );
+        }
     }
 
     @Override
     public String hash(String password) {
+
         if (password == null || password.isEmpty()) {
-            throw new IllegalArgumentException("Mot de passe vide.");
+            throw new IllegalArgumentException(
+                    "Mot de passe obligatoire."
+            );
         }
 
         byte[] salt = new byte[SALT_BYTES];
@@ -56,17 +81,27 @@ public class PBKDF2_Integration implements PasswordHasher{
 
         byte[] result = derive(password, salt, ITERATIONS);
 
-        return FORMAT + "$"
-                + ITERATIONS + "$"
-                + Base64.getEncoder().encodeToString(salt) + "$"
-                + Base64.getEncoder().encodeToString(result);
+        try {
+            return FORMAT + "$"
+                    + ITERATIONS + "$"
+                    + Base64.getEncoder().encodeToString(salt) + "$"
+                    + Base64.getEncoder().encodeToString(result);
+        } finally {
+            Arrays.fill(result, (byte) 0);
+            Arrays.fill(salt, (byte) 0);
+        }
     }
 
     @Override
     public boolean verify(String password, String storedHash) {
+
         if (password == null || storedHash == null) {
             return false;
         }
+
+        byte[] salt = null;
+        byte[] expected = null;
+        byte[] actual = null;
 
         try {
             String[] parts = storedHash.split("\\$", -1);
@@ -77,34 +112,54 @@ public class PBKDF2_Integration implements PasswordHasher{
 
             int iterations = Integer.parseInt(parts[1]);
 
-            // Refuser les paramètres anormaux.
-            if (iterations < 100_000 || iterations > 2_000_000) {
+            if (iterations < 100_000 || iterations > MAX_ITERATIONS) {
                 return false;
             }
 
-            byte[] salt = Base64.getDecoder().decode(parts[2]);
-            byte[] expected = Base64.getDecoder().decode(parts[3]);
+            salt = Base64.getDecoder().decode(parts[2]);
+            expected = Base64.getDecoder().decode(parts[3]);
 
             if (salt.length != SALT_BYTES || expected.length != 32) {
                 return false;
             }
 
-            byte[] actual = derive(password, salt, iterations);
+            actual = derive(password, salt, iterations);
 
             return MessageDigest.isEqual(actual, expected);
 
-        } catch (IllegalArgumentException exception) {
+        } catch (IllegalArgumentException e) {
             return false;
+
+        } finally {
+            if (salt != null) {
+                Arrays.fill(salt, (byte) 0);
+            }
+
+            if (expected != null) {
+                Arrays.fill(expected, (byte) 0);
+            }
+
+            if (actual != null) {
+                Arrays.fill(actual, (byte) 0);
+            }
         }
     }
 
-    private byte[] derive(String password, byte[] salt, int iterations) {
+    private byte[] derive(
+            String password,
+            byte[] salt,
+            int iterations
+    ) {
+
+        char[] chars = password.toCharArray();
         PBEKeySpec spec = new PBEKeySpec(
-                password.toCharArray(),
+                chars,
                 salt,
                 iterations,
                 KEY_BITS
         );
+
+        Arrays.fill(chars, '\0');
 
         byte[] derivedKey = null;
 
@@ -119,11 +174,12 @@ public class PBKDF2_Integration implements PasswordHasher{
 
             return mac.doFinal(derivedKey);
 
-        } catch (GeneralSecurityException exception) {
+        } catch (GeneralSecurityException e) {
             throw new IllegalStateException(
-                    "Erreur de dérivation du mot de passe.",
-                    exception
+                    "Erreur lors du hachage du mot de passe.",
+                    e
             );
+
         } finally {
             spec.clearPassword();
 
