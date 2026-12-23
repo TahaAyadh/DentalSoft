@@ -1,10 +1,13 @@
 package ma.dentalsoft.clinique.domain;
 
+import java.math.BigDecimal;
+
 public class Acte {
     private Long id;
     private String code;
     private String libelle;
-    private Double prix;
+    private BigDecimal prix;
+    private boolean actif = true;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -15,6 +18,9 @@ public class Acte {
     public String getLibelle() { return libelle; }
     public void setLibelle(String libelle) { this.libelle = libelle; }
 
-    public Double getPrix() { return prix; }
-    public void setPrix(Double prix) { this.prix = prix; }
+    public BigDecimal getPrix() { return prix; }
+    public void setPrix(BigDecimal prix) { this.prix = prix; }
+
+    public boolean isActif() { return actif; }
+    public void setActif(boolean actif) { this.actif = actif; }
 }

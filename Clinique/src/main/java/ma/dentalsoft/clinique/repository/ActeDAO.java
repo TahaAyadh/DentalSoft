@@ -7,5 +7,6 @@ public interface ActeDAO {
     Optional<Acte> findById(Long id);
     List<Acte> findAll();
     Acte save(Acte acte);
-    void delete(Long id);
+    void update(Acte acte);
+    void updateActif(Long id, boolean actif);
 }

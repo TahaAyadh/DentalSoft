@@ -7,5 +7,6 @@ public interface ActeService {
     Acte ajouter(Acte acte);
     Optional<Acte> trouver(Long id);
     List<Acte> listerTous();
-    void supprimer(Long id);
+    void modifier(Acte acte);
+    void changerEtat(Long id, boolean actif);
 }
