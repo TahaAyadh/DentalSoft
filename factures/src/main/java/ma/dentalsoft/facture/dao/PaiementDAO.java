@@ -1,11 +1,15 @@
 package ma.dentalsoft.facture.dao;
 
 import ma.dentalsoft.facture.config.DatabaseConnection;
+import ma.dentalsoft.facture.repository.PaiementRepository;
+import ma.dentalsoft.facture.repository.PersistenceException;
+import ma.dentalsoft.facture.model.Paiement;
 import java.sql.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.math.BigDecimal;
 
-public class PaiementDAO {
+public class PaiementDAO implements PaiementRepository {
 
     // Ajouter un paiement
     public boolean ajouter(long factureId, long auteurId,
@@ -36,7 +40,7 @@ public class PaiementDAO {
 
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next()) {
-                            throw new SQLException("Facture introuvable");
+                            throw new IllegalArgumentException("Seule une facture validée peut être encaissée.");
                         }
                         total = rs.getBigDecimal("total");
                     }
@@ -58,12 +62,12 @@ public class PaiementDAO {
                 if (montant == null ||
                         montant.compareTo(BigDecimal.ZERO) <= 0 ||
                         montant.compareTo(reste) > 0) {
-                    throw new SQLException("Montant invalide");
+                    throw new IllegalArgumentException("Le montant doit être positif et ne pas dépasser le reste à payer.");
                 }
 
                 if (!Arrays.asList("ESPECES", "CARTE", "CHEQUE",
                         "VIREMENT", "AUTRE").contains(mode)) {
-                    throw new SQLException("Mode invalide");
+                    throw new IllegalArgumentException("Mode de paiement invalide.");
                 }
 
                 try (PreparedStatement ps = con.prepareStatement(sqlInsert)) {
@@ -79,24 +83,37 @@ public class PaiementDAO {
                 con.commit();
                 return true;
 
-            } catch (SQLException e) {
-                con.rollback();
-                System.out.println(e.getMessage());
-                return false;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    con.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
             }
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
-            return false;
+            throw new PersistenceException(e);
         }
     }
 
     // Afficher les paiements
     public List<String[]> afficher(long factureId) {
+        DateTimeFormatter horodatage = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
+        return lister(factureId).stream()
+                .map(ligne -> new String[]{String.valueOf(ligne.getId()),
+                        ligne.getReference(),
+                        horodatage.format(ligne.getDatePaiement()),
+                        ligne.getMontant().toPlainString(),
+                        ligne.getMode()})
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    }
 
-        List<String[]> liste = new ArrayList<>();
+    public List<Paiement> lister(long factureId) {
 
-        String sql = "SELECT * FROM paiement WHERE facture_id = ?";
+        List<Paiement> liste = new ArrayList<>();
+
+        String sql = "SELECT * FROM paiement WHERE facture_id = ? ORDER BY date_paiement DESC, id DESC";
 
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -105,18 +122,14 @@ public class PaiementDAO {
 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    liste.add(new String[]{
-                            String.valueOf(rs.getLong("id")),
-                            rs.getString("reference"),
-                            rs.getString("date_paiement"),
-                            rs.getString("montant"),
-                            rs.getString("mode")
-                    });
+                    liste.add(new Paiement(rs.getLong("id"), rs.getLong("facture_id"), rs.getLong("auteur_id"),
+                            rs.getString("reference"), rs.getTimestamp("date_paiement").toLocalDateTime(),
+                            rs.getBigDecimal("montant"), rs.getString("mode")));
                 }
             }
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
+            throw new PersistenceException(e);
         }
 
         return liste;
@@ -139,8 +152,7 @@ public class PaiementDAO {
             }
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
-            return BigDecimal.ZERO;
+            throw new PersistenceException(e);
         }
     }
 }

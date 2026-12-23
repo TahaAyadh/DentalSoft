@@ -1,0 +1,36 @@
+CREATE DATABASE IF NOT EXISTS dentalsoft_factures CHARACTER SET utf8mb4;
+USE dentalsoft_factures;
+
+CREATE TABLE IF NOT EXISTS facture (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    consultation_id BIGINT NOT NULL,
+    numero VARCHAR(40) NOT NULL UNIQUE,
+    date_facture DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    total DECIMAL(12, 2) NOT NULL CHECK (total > 0),
+    statut VARCHAR(10) NOT NULL CHECK (statut IN ('BROUILLON', 'VALIDEE', 'ANNULEE')),
+    motif_annulation VARCHAR(255)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS paiement (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    facture_id BIGINT NOT NULL,
+    auteur_id BIGINT NOT NULL,
+    reference VARCHAR(36) NOT NULL UNIQUE,
+    date_paiement DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    montant DECIMAL(12, 2) NOT NULL CHECK (montant > 0),
+    mode VARCHAR(10) NOT NULL CHECK (mode IN ('ESPECES', 'CARTE', 'CHEQUE', 'VIREMENT', 'AUTRE')),
+    FOREIGN KEY (facture_id) REFERENCES facture(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS charge (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    auteur_id BIGINT NOT NULL,
+    titre VARCHAR(120) NOT NULL,
+    description VARCHAR(500),
+    montant DECIMAL(12, 2) NOT NULL CHECK (montant > 0),
+    date_charge DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+INSERT INTO facture (consultation_id, numero, total, statut)
+VALUES (100, 'FAC-DEMO-100', 350.00, 'VALIDEE')
+ON DUPLICATE KEY UPDATE numero = 'FAC-DEMO-100';

@@ -1,20 +1,41 @@
 package ma.dentalsoft.facture.service;
 
 import ma.dentalsoft.facture.dao.PaiementDAO;
+import ma.dentalsoft.facture.repository.PaiementRepository;
+import ma.dentalsoft.facture.domain.Montant;
 import ma.dentalsoft.facture.dao.FactureDAO;
+import ma.dentalsoft.facture.repository.FactureRepository;
+
+import ma.dentalsoft.facture.dto.FacturationDto.PaiementLigne;
+import ma.dentalsoft.facture.dto.FacturationDto.Encaissement;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Arrays;
 
-public class PaiementService {
+public class PaiementService implements PaiementOperations {
 
-    private PaiementDAO paiementDAO;
-    private FactureDAO factureDAO;
+    private final PaiementRepository paiementDAO;
+    private final FactureRepository factureDAO;
 
     public PaiementService() {
-        paiementDAO = new PaiementDAO();
-        factureDAO = new FactureDAO();
+        this(new PaiementDAO(), new FactureDAO());
+    }
+
+    public PaiementService(PaiementRepository paiementDAO, FactureRepository factureDAO) {
+        this.paiementDAO = paiementDAO;
+        this.factureDAO = factureDAO;
+    }
+
+    @Override
+    public List<PaiementLigne> listerPaiements(long factureId) {
+        if (factureId <= 0) {
+            throw new IllegalArgumentException("ID facture invalide");
+        }
+        return paiementDAO.lister(factureId).stream()
+                .map(ligne -> new PaiementLigne(ligne.getId(), ligne.getReference(), ligne.getDatePaiement().toString(),
+                        ligne.getMontant(), ligne.getMode()))
+                .toList();
     }
 
     // Ajouter un paiement
@@ -30,12 +51,7 @@ public class PaiementService {
             );
         }
 
-        if (montant == null ||
-                montant.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException(
-                    "Le montant doit être positif"
-            );
-        }
+        montant = Montant.verifier(montant);
 
         List<String> modes = Arrays.asList(
                 "ESPECES",
@@ -48,13 +64,6 @@ public class PaiementService {
         if (mode == null || !modes.contains(mode)) {
             throw new IllegalArgumentException(
                     "Mode de paiement invalide"
-            );
-        }
-
-        // Vérifier l'existence de la facture
-        if (factureDAO.rechercher(factureId) == null) {
-            throw new IllegalArgumentException(
-                    "Facture introuvable"
             );
         }
 
@@ -92,7 +101,21 @@ public class PaiementService {
 
     // Calculer le reste à payer
     public BigDecimal calculerReste(long factureId) {
+        BigDecimal total = totalFacture(factureId);
+        return total.subtract(paiementDAO.totalPaye(factureId)).max(BigDecimal.ZERO);
+    }
 
+    @Override
+    public Encaissement consulterEncaissement(long factureId) {
+        BigDecimal total = totalFacture(factureId);
+        List<PaiementLigne> historique = listerPaiements(factureId);
+        BigDecimal paye = historique.stream()
+                .map(PaiementLigne::montant)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new Encaissement(paye, total.subtract(paye).max(BigDecimal.ZERO), historique);
+    }
+
+    private BigDecimal totalFacture(long factureId) {
         String[] facture = factureDAO.rechercher(factureId);
 
         if (facture == null) {
@@ -101,14 +124,7 @@ public class PaiementService {
             );
         }
 
-        BigDecimal total = new BigDecimal(facture[2]);
-
-        BigDecimal paye =
-                paiementDAO.totalPaye(factureId);
-
-        BigDecimal reste = total.subtract(paye);
-
-        return reste.max(BigDecimal.ZERO);
+        return new BigDecimal(facture[2]);
     }
 }
 

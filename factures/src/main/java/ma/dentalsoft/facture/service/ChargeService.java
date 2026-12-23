@@ -2,16 +2,32 @@ package ma.dentalsoft.facture.service;
 
 
 import ma.dentalsoft.facture.dao.ChargeDAO;
+import ma.dentalsoft.facture.repository.ChargeRepository;
+import ma.dentalsoft.facture.domain.Montant;
+
+import ma.dentalsoft.facture.dto.FacturationDto.ChargeLigne;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-public class ChargeService {
+public class ChargeService implements ChargeOperations {
 
-    private ChargeDAO chargeDAO;
+    private final ChargeRepository chargeDAO;
 
     public ChargeService() {
-        chargeDAO = new ChargeDAO();
+        this(new ChargeDAO());
+    }
+
+    public ChargeService(ChargeRepository chargeDAO) {
+        this.chargeDAO = chargeDAO;
+    }
+
+    @Override
+    public List<ChargeLigne> listerCharges() {
+        return chargeDAO.lister().stream()
+                .map(ligne -> new ChargeLigne(ligne.getId(), ligne.getTitre(), ligne.getDescription(),
+                        ligne.getMontant(), ligne.getDateCharge().toString()))
+                .toList();
     }
 
     // Ajouter une charge
@@ -27,18 +43,16 @@ public class ChargeService {
             );
         }
 
-        if (titre == null || titre.trim().isEmpty()) {
+        if (titre == null || titre.isBlank() || titre.trim().length() > 120) {
             throw new IllegalArgumentException(
-                    "Le titre est obligatoire"
+                    "Saisissez un titre de 1 à 120 caractères."
             );
         }
 
-        if (montant == null ||
-                montant.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException(
-                    "Le montant doit être positif"
-            );
+        if (description != null && description.length() > 500) {
+            throw new IllegalArgumentException("La description est limitée à 500 caractères.");
         }
+        montant = Montant.verifier(montant);
 
         return chargeDAO.ajouter(
                 auteurId,

@@ -1,11 +1,15 @@
 package ma.dentalsoft.facture.dao;
 
 import ma.dentalsoft.facture.config.DatabaseConnection;
+import ma.dentalsoft.facture.repository.ChargeRepository;
+import ma.dentalsoft.facture.repository.PersistenceException;
+import ma.dentalsoft.facture.model.Charge;
 import java.sql.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.math.BigDecimal;
 
-public class ChargeDAO {
+public class ChargeDAO implements ChargeRepository {
 
     // Ajouter une charge
     public boolean ajouter(long auteurId, String titre,
@@ -31,15 +35,25 @@ public class ChargeDAO {
             return ps.executeUpdate() > 0;
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
-            return false;
+            throw new PersistenceException(e);
         }
     }
 
     // Afficher toutes les charges
     public List<String[]> afficherToutes() {
+        DateTimeFormatter horodatage = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
+        return lister().stream()
+                .map(ligne -> new String[]{String.valueOf(ligne.getId()),
+                        ligne.getTitre(),
+                        ligne.getDescription(),
+                        ligne.getMontant().toPlainString(),
+                        horodatage.format(ligne.getDateCharge())})
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    }
 
-        List<String[]> liste = new ArrayList<>();
+    public List<Charge> lister() {
+
+        List<Charge> liste = new ArrayList<>();
 
         String sql = "SELECT * FROM charge ORDER BY date_charge DESC";
 
@@ -48,17 +62,13 @@ public class ChargeDAO {
              ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
-                liste.add(new String[]{
-                        String.valueOf(rs.getLong("id")),
-                        rs.getString("titre"),
-                        rs.getString("description"),
-                        rs.getString("montant"),
-                        rs.getString("date_charge")
-                });
+                liste.add(new Charge(rs.getLong("id"), rs.getLong("auteur_id"), rs.getString("titre"),
+                            rs.getString("description"), rs.getBigDecimal("montant"),
+                            rs.getTimestamp("date_charge").toLocalDateTime()));
             }
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
+            throw new PersistenceException(e);
         }
 
         return liste;
@@ -77,8 +87,7 @@ public class ChargeDAO {
             return ps.executeUpdate() > 0;
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
-            return false;
+            throw new PersistenceException(e);
         }
     }
 }
