@@ -1,17 +1,14 @@
 package ma.dentalsoft.admin.config;
-import java.io.InputStream;
+import ma.dentalsoft.commun.jdbc.ConfigurationJdbc;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.io.IOException;
-import java.util.Properties;
 public class ConnexionDB {
-    private static final String CONFIG_RESOURCE = "application.properties";
     private static final String TEST_URL = "jdbc:h2:mem:dentalsoft;MODE=MySQL;DB_CLOSE_DELAY=-1";
     private static boolean localTestEnabled;
 
     public static boolean hasDatabaseConfiguration() {
-        return ConnexionDB.class.getClassLoader().getResource(CONFIG_RESOURCE) != null;
+        return ConfigurationJdbc.estConfiguree();
     }
 
     public static boolean isLocalTestEnabled() {
@@ -60,35 +57,6 @@ public class ConnexionDB {
             return DriverManager.getConnection(TEST_URL);
         }
 
-        Properties properties = new Properties();
-
-        try (InputStream input =
-                     ConnexionDB.class
-                             .getClassLoader()
-                             .getResourceAsStream(CONFIG_RESOURCE)) {
-
-            if (input == null) {
-                throw new SQLException(
-                        "application.properties introuvable"
-                );
-            }
-
-            properties.load(input);
-
-        } catch (IOException e) {
-            throw new SQLException(
-                    "Erreur de lecture de la configuration", e
-            );
-        }
-
-        String url = properties.getProperty("dataSource.url");
-        String user = properties.getProperty("dataSource.user");
-        String password = properties.getProperty("dataSource.pass");
-
-        if (url == null || user == null || password == null) {
-            throw new SQLException("Configuration JDBC incomplète");
-        }
-
-        return DriverManager.getConnection(url, user, password);
+        return ConfigurationJdbc.charger().ouvrir();
     }
 }

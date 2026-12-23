@@ -54,21 +54,22 @@ public class AdministrationApp {
                         new utilisateur_roleJdbc();
 
                 List<String> arguments = List.of(args);
-                boolean seedMySql = arguments.contains("--seed-test-admin");
+                if (arguments.contains("--seed-test-admin")) {
+                    throw new IllegalArgumentException(
+                            "Utilisez --local-test pour le compte fictif ou InitialiserAdministrateur pour MySQL.");
+                }
                 boolean localTest = arguments.contains("--local-test")
-                        || (!seedMySql && !arguments.contains("--mysql")
+                        || (!arguments.contains("--mysql")
                             && !ConnexionDB.hasDatabaseConfiguration());
                 PasswordHasher passwordHasher = localTest
                         ? new PBKDF2_Integration(new SecureRandom().generateSeed(32))
                         : PBKDF2_Integration.fromEnvironment();
                 if (localTest) {
                     ConnexionDB.enableLocalTest();
+                    TestAdmin.seed(passwordHasher);
                 } else if (!ConnexionDB.hasDatabaseConfiguration()) {
                     throw new IllegalStateException(
-                            "application.properties introuvable dans le classpath.");
-                }
-                if (localTest || seedMySql) {
-                    TestAdmin.seed(passwordHasher);
+                            "Configuration JDBC externe introuvable.");
                 }
 
                 SessionService sessionService = new SessionImplem();

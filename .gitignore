@@ -4,6 +4,8 @@ target/
 !**/src/test/**/target/
 .kotlin
 .dentalsoft-pepper
+/application.properties
+/.maven-cache/
 /Administration/src/main/resources/application.properties
 
 ### IntelliJ IDEA ###
