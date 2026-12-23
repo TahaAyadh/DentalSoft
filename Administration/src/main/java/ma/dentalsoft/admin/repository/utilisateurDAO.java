@@ -1,12 +1,13 @@
-package ma.dentalsoft.facture.admin.repository;
-import ma.dentalsoft.facture.admin.domain.utilisateur;
+package ma.dentalsoft.admin.repository;
+import ma.dentalsoft.admin.domain.utilisateur;
 import java.util.List;
 import java.util.Optional;
 public interface utilisateurDAO {
     Optional<utilisateur> findById(Long id);
     Optional<utilisateur> findByLogin(String login);
     List<utilisateur> findAll();
-    utilisateur save(utilisateur utilisateur);
-    void update(utilisateur utilisateur);
+    utilisateur save(utilisateur user);
+    void update(utilisateur user);
+    void updatePasswordHash(Long id, String passwordHash);
     void updateActif(Long id, boolean actif);
 }

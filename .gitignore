@@ -3,6 +3,8 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 .kotlin
+.dentalsoft-pepper
+/Administration/src/main/resources/application.properties
 
 ### IntelliJ IDEA ###
 .idea/
@@ -38,3 +40,4 @@ build/
 
 ### Mac OS ###
 .DS_Store
+README.md
